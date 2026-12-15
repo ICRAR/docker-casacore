@@ -1,0 +1,55 @@
+FROM icrar/casacore:cuda
+
+ARG WSCLEAN_RELEASE=v3.8
+# IDG is unpinned here. WSClean 3.8 may need a matching IDG release, so check
+# the WSClean 3.8 docs/CMake for the required version and pin it.
+ARG IDG_REF=1.2.0
+
+RUN . /code/venv/bin/activate \
+    && pip install "pybind11[global]"
+
+#
+# Image Domain Gridding with its CUDA library, installed into /usr/local
+# so WSClean's find_package(IDG) finds it without extra hints.
+#
+RUN . /code/venv/bin/activate \
+    && cd /code \
+    && git clone https://gitlab.com/astron-idg/idg.git \
+    && cd idg && git checkout ${IDG_REF} \
+    && git submodule update --init --recursive \
+    && cmake -B build -G Ninja . \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DBUILD_LIB_CPU=ON \
+        -DBUILD_LIB_CUDA=ON \
+        -DPORTABLE=ON \
+        -DCMAKE_CUDA_ARCHITECTURES="${CUDA_ARCHS}" \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig
+
+#
+# WSClean. TARGET_CPU=haswell because the CUDA image is meant to run on any
+# CPU/NVIDIA combination.
+# check_blas runs a test binary at configure time that loads libmgard; Docker
+# builds have no GPU, so it would abort. Stub it out.
+#
+RUN . /code/venv/bin/activate \
+    && cd /code \
+    && git clone https://gitlab.com/aroffringa/wsclean.git \
+    && cd wsclean && git checkout ${WSCLEAN_RELEASE} \
+    && sed -i '0,/check_blas(/s//function(check_blas)\nendfunction()\ncheck_blas(/' CMakeLists.txt \
+    && grep -q 'function(check_blas)' CMakeLists.txt \
+    && ln -sf /usr/local/cuda/lib64/stubs/libcuda.so /usr/local/cuda/lib64/stubs/libcuda.so.1 \
+    && cmake -B build -G Ninja \
+        -DTARGET_CPU=haswell \
+        -Dpybind11_DIR=$(python -m pybind11 --cmakedir) \
+        -DCMAKE_EXE_LINKER_FLAGS="-Wl,-rpath-link,/usr/local/cuda/lib64/stubs" \
+        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,-rpath-link,/usr/local/cuda/lib64/stubs" \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig
+
+WORKDIR /scratch
+COPY ./docker/cuda/entrypoint-cuda.sh /
+ENTRYPOINT ["/bin/bash","/entrypoint-cuda.sh"]
