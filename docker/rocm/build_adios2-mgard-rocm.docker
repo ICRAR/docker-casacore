@@ -1,0 +1,68 @@
+FROM icrar/ubuntu-base:rocm
+
+ARG KOKKOS_TAG=5.3.1
+
+ENV CMAKE_PREFIX_PATH=/opt/rocm
+
+#
+# Kokkos with HIP backend, required for GPU-aware ADIOS2
+#
+RUN mkdir -p /code && cd /code \
+    && git clone --depth 1 --branch ${KOKKOS_TAG} https://github.com/kokkos/kokkos.git \
+    && cd kokkos \
+    && CC=amdclang CXX=amdclang++ cmake -B build -G Ninja . \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DCMAKE_CXX_STANDARD=20 \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+        -DBUILD_SHARED_LIBS=ON \
+        -DKokkos_ENABLE_HIP=ON \
+        -DKokkos_ARCH_AMD_GFX90A=ON \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig
+
+#
+# Get and build MGARD and install it to the right place
+# You unfortunately can't have HIP and OpenMP at the same time
+#
+RUN cd /code \
+    && git clone https://github.com/CODARcode/MGARD.git \
+    && cd MGARD \
+    && CC=amdclang CXX=amdclang++ cmake -B build -G Ninja . \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DCMAKE_INSTALL_LIBDIR=lib \        
+        -DMGARD_ENABLE_OPENMP=OFF \
+        -DMGARD_ENABLE_CUDA=OFF \
+        -DMGARD_ENABLE_HIP=ON \
+        -DCMAKE_HIP_ARCHITECTURES=${GFX_ARCH} \
+        -DBUILD_TESTING=OFF \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig
+
+#
+# ADIOS2 with Kokkos (HIP), MGARD and MPI.
+# Built with amdclang++ so it matches the Kokkos build.
+#
+RUN cd /code && git clone https://github.com/ornladios/ADIOS2.git \
+    && cd ADIOS2 \
+    && CC=amdclang CXX=amdclang++ cmake -B build -G Ninja . \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DBUILD_TESTING=OFF \
+        -DADIOS2_BUILD_EXAMPLES=OFF \
+        -DADIOS2_USE_MPI=ON \
+        -DADIOS2_USE_SST=OFF \
+        -DADIOS2_USE_CUDA=OFF \
+        -DADIOS2_USE_Kokkos=ON \
+        -DADIOS2_USE_MGARD=ON \
+        -DADIOS2_USE_SZ=OFF \
+        -DADIOS2_USE_SZ3=OFF \
+        -DADIOS2_USE_ZFP=OFF \
+        -DADIOS2_USE_Fortran=ON \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig

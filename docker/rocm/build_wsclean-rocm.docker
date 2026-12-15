@@ -1,0 +1,24 @@
+FROM icrar/casacore:rocm
+
+ARG WSCLEAN_RELEASE=v3.8
+
+RUN . /code/venv/bin/activate \
+    && pip install "pybind11[global]"
+
+RUN . /code/venv/bin/activate \
+    && cd /code \
+    && git clone https://gitlab.com/aroffringa/wsclean.git \
+    && cd wsclean && git checkout ${WSCLEAN_RELEASE} \
+    # check_blas runs a test binary at configure time. That binary loads libmgard,
+    # which aborts when no GPU is present (e.g. a CI/build machine). Stub it out.
+    && sed -i '0,/check_blas(/s//function(check_blas)\nendfunction()\ncheck_blas(/' CMakeLists.txt \
+    && grep -q 'function(check_blas)' CMakeLists.txt \
+    && CC=amdclang CXX=amdclang++ cmake -B build -G Ninja -DTARGET_CPU=znver3 \
+       -Dpybind11_DIR=$(python -m pybind11 --cmakedir) \
+    && cmake --build build -j ${BUILD_JOBS} \
+    && cmake --install build \
+    && ldconfig
+
+WORKDIR /scratch
+COPY ./docker/rocm/entrypoint-rocm.sh /
+ENTRYPOINT ["/bin/bash","/entrypoint-rocm.sh"]
