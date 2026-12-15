@@ -66,7 +66,7 @@ def get_size(msdir):
     return size
 
 # various settings
-COMPRESSORS = ["mgard", "mgard_complex", "zfp", "sz", "dysco",  "None"];
+COMPRESSORS = ["mgard", "mgard_complex", "zfp", "sz", "sz3", "dysco",  "None"];
 COMPRESSOR = "mgard";
 LOSS = ['huffman_zstd','huffman','none']# last is not a valid response
 LOSSLESS = LOSS[0]
