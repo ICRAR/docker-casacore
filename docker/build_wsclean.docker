@@ -1,7 +1,10 @@
 FROM icrar/casacore:latest
+
+ARG WSCLEAN_RELEASE=v3.8
+
 #
 ## Pull gits
-RUN git clone -b master https://gitlab.com/aroffringa/wsclean.git
+RUN git clone -b ${WSCLEAN_RELEASE} https://gitlab.com/aroffringa/wsclean.git
 #   && git clone -b master https://gitlab.com/astron-idg/idg.git
 #   && git clone -b master https://git.astron.nl/RD/EveryBeam.git
 #
