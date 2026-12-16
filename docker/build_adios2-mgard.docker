@@ -1,8 +1,5 @@
 FROM icrar/ubuntu-base:latest
 
-ENV CC=clang 
-ENV CXX=clang++
-
 #
 # Get and build SZ compressor
 #
@@ -50,6 +47,8 @@ RUN cd /code \
 RUN cd /code \
     && git clone https://github.com/ornladios/ADIOS2.git \
     && cd ADIOS2 \
+    && sed -i 's|SZ3::Config conf;|SZ3::Config conf; conf.openmp = true;|' source/adios2/operator/compress/CompressSZ3.cpp \
+    && grep -c 'conf.openmp = true' source/adios2/operator/compress/CompressSZ3.cpp \
     && cmake -B build . -G Ninja \
         -DCMAKE_BUILD_TYPE=Release \
         -DADIOS2_USE_MPI=ON \
