@@ -16,6 +16,14 @@ else
   IMAGE_TAG=$(VARIANT)
 endif
 
+CUDA_ARCHS?=
+BUILD_ARGS=
+ifeq ($(VARIANT),cuda)
+  ifneq ($(CUDA_ARCHS),)
+    BUILD_ARGS = --build-arg CUDA_ARCHS="$(CUDA_ARCHS)"
+  endif
+endif
+
 .PHONY: help
 help:             ## Show the help.
 	@echo "Usage: make <target>"
@@ -31,7 +39,7 @@ build-all : build-ubuntu-base build-adios2-mgard build-casacore build-wsclean
 .PHONY : build
 build:            ## Build an image (TARGET=<name> VARIANT=<empty|rocm|cuda>)
 	@if ! command -v docker; then echo "Docker is not available; please confirm it is installed." && exit; fi
-	@docker build -f $(DOCKER_DIR)build_$(TARGET)$(DOCKER_SUFFIX).docker --tag icrar/$(TARGET):$(IMAGE_TAG) .
+		@docker build $(BUILD_ARGS) -f $(DOCKER_DIR)build_$(TARGET)$(DOCKER_SUFFIX).docker --tag icrar/$(TARGET):$(IMAGE_TAG) .
 
 build-ubuntu-base:## Build the ubuntu base image
 	$(MAKE) build TARGET="ubuntu-base"

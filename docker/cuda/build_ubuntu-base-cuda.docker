@@ -1,9 +1,9 @@
 # CUDA version must be <= the maximum your driver supports (see `nvidia-smi`).
 # I haven't verified that this exact tag exists, so check it on Docker Hub.
-ARG CUDA_VERSION=12.6.3
+ARG CUDA_VERSION=12.9.2
 FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu24.04
 
-ARG CUDA_ARCHS=75;80;86;89
+ARG CUDA_ARCHS=75;80;86;89;90;100;120
 ENV CUDA_ARCHS=${CUDA_ARCHS}
 
 RUN export DEBIAN_FRONTEND=noninteractive \
