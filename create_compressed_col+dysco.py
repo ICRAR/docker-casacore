@@ -94,7 +94,7 @@ def make_DYSCO_column(DIRNAME, vis, start_rw=0, bitcount=8):
   return(tab)
 
 # various settings
-COMPRESSORS = ["mgard", "mgard_complex", "zfp", "sz", "None"];
+COMPRESSORS = ["mgard", "mgard_complex", "zfp", "sz", "sz3", "None"];
 COMPRESSOR = "mgard";
 MODE = 'ABS';
 ACCURACY = "0.1";

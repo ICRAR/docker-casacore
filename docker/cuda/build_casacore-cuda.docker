@@ -1,0 +1,60 @@
+FROM icrar/adios2-mgard:cuda
+
+#
+# Build custom cfitsio that avoids function name clashes with zfp
+# See https://github.com/HEASARC/cfitsio/pull/98
+#
+RUN mkdir -p /code && cd /code && git clone https://github.com/rtobar/cfitsio -b develop \
+    && cd cfitsio \
+    && cmake -B build . -G Ninja \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig
+
+#
+# casacore measures data
+#
+RUN wget -nv -O /WSRT_Measures.ztar https://www.astron.nl/iers/WSRT_Measures.ztar \
+    && mkdir -p /usr/local/share/casacore/data \
+    && cd /usr/local/share/casacore/data \
+    && tar xfz /WSRT_Measures.ztar \
+    && rm /WSRT_Measures.ztar
+
+RUN cd /code \
+    && python -m venv venv \
+    && . venv/bin/activate \
+    && pip install numpy psutil \
+    && rm -rf casacore \
+    && git clone --branch adios-cache https://github.com/ADACS-Australia/casacore.git
+
+# CC and CXX (gcc, g++) are inherited from the adios2-mgard image, so
+# casacore uses the same compiler and OpenMP runtime as MGARD and ADIOS2.
+RUN . /code/venv/bin/activate \
+    && cd /code/casacore \
+    && cmake -B build -G Ninja . \
+        -DBUILD_TESTING=OFF \
+        -DUSE_OPENMP=ON \
+        -DUSE_HDF5=ON \
+        -DUSE_ADIOS2=ON \
+        -DUSE_MPI=OFF \
+        -DUSE_PCH=ON \
+        -DDATA_DIR=/usr/local/share/casacore/data \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig
+
+#
+# python-casacore from source
+#
+WORKDIR /code
+RUN . venv/bin/activate \
+    && pip install --no-binary python-casacore python-casacore \
+    && pip install ipython matplotlib \
+    && ( [ -d /usr/local/local/lib/python3.12/dist-packages ] \
+         && cp -r /usr/local/local/lib/python3.12/dist-packages /code/venv/lib/python3.12/ || true )
+
+COPY ./test ./test
+COPY ./demo ./demo
+WORKDIR /scratch
+COPY ./docker/cuda/entrypoint-cuda.sh /
+ENTRYPOINT ["/bin/bash","/entrypoint-cuda.sh"]

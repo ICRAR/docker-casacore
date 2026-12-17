@@ -1,0 +1,49 @@
+FROM icrar/ubuntu-base:cuda
+
+ENV CMAKE_PREFIX_PATH=/usr/local
+ENV CC=gcc
+ENV CXX=g++
+
+#
+# Get and build MGARD and install it to the right place
+#
+RUN mkdir -p /code && cd /code \
+    && git clone https://github.com/CODARcode/MGARD.git \
+    && cd MGARD \
+    && cmake -B build -G Ninja . \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DCMAKE_INSTALL_LIBDIR=lib \        
+        -DMGARD_ENABLE_OPENMP=OFF \
+        -DMGARD_ENABLE_CUDA=ON \
+        -DMGARD_ENABLE_HIP=OFF \
+        -DCMAKE_CUDA_ARCHITECTURES="${CUDA_ARCHS}" \
+        -DBUILD_TESTING=OFF \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig
+
+#
+# ADIOS2 with CUDA, MGARD and MPI.
+#
+RUN cd /code && git clone https://github.com/ornladios/ADIOS2.git \
+    && cd ADIOS2 \
+    && cmake -B build -G Ninja . \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DBUILD_TESTING=OFF \
+        -DADIOS2_BUILD_EXAMPLES=OFF \
+        -DADIOS2_USE_MPI=OFF \
+        -DADIOS2_USE_SST=OFF \
+        -DADIOS2_USE_CUDA=ON \
+        -DCMAKE_CUDA_ARCHITECTURES="${CUDA_ARCHS}" \
+        -DADIOS2_USE_Kokkos=OFF \
+        -DADIOS2_USE_MGARD=ON \
+        -DADIOS2_USE_SZ=OFF \
+        -DADIOS2_USE_SZ3=OFF \
+        -DADIOS2_USE_ZFP=OFF \
+        -DADIOS2_USE_Fortran=ON \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig

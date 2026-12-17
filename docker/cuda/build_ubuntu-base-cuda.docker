@@ -1,0 +1,47 @@
+# CUDA version must be <= the maximum your driver supports (see `nvidia-smi`).
+# I haven't verified that this exact tag exists, so check it on Docker Hub.
+ARG CUDA_VERSION=12.9.2
+FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu24.04
+
+ARG CUDA_ARCHS=75;80;86;89;90;100;120
+ENV CUDA_ARCHS=${CUDA_ARCHS}
+
+RUN export DEBIAN_FRONTEND=noninteractive \
+    && apt-get update \
+    && apt-get install -y \
+    clang \
+    cmake \
+    ninja-build \
+    git \
+    flex \
+    bison \
+    libblas-dev \
+    liblapack-dev \
+    wcslib-dev \
+    libfftw3-dev \
+    gfortran \
+    libncurses5-dev \
+    libreadline6-dev \
+    libhdf5-serial-dev \
+    libboost-python-dev \
+    libboost-system-dev \
+    libboost-filesystem-dev \
+    libboost-thread-dev \
+    libboost-program-options-dev \
+    libboost-regex-dev \
+    libzstd-dev \
+    libprotobuf-dev \
+    protobuf-compiler \
+    libgsl-dev \
+    libdeflate-dev \
+    python-is-python3 \
+    wget \
+    libomp-dev \
+    python3.12-venv \
+    python3-pip \
+    tk-dev \
+    python3-tk \
+    pkg-config \
+    vim \
+    && rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
+

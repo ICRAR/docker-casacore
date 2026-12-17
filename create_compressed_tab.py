@@ -75,7 +75,7 @@ def mk_plot(vis,n):
 
 
 # various settings
-COMPRESSORS = ["mgard", "mgard_complex", "zfp", "sz", "None"];
+COMPRESSORS = ["mgard", "mgard_complex", "zfp", "sz", "sz3", "None"];
 COMPRESSOR = "mgard";
 MODE = 'ABS';
 ACCURACY = "0.1";

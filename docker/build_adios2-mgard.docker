@@ -1,21 +1,30 @@
 FROM icrar/ubuntu-base:latest
+
 #
-# Install WSRT Measures (extra casacore data, for tests)
-# Note: The file on the ftp site is updated daily. When warnings regarding leap
-# seconds appear, ignore them or regenerate the docker image.
+# Get and build SZ compressor
 #
-#
-# Get and build sz compressor
-#
-RUN git clone https://github.com/szcompressor/SZ2.git \
+RUN mkdir /code && cd /code && git clone https://github.com/szcompressor/SZ2.git \
     && cd SZ2  \
     && cmake -B build . -G Ninja \
     && cmake --build build \
     && cmake --install build
+
+#
+# Get and build SZ3 compressor
+#
+RUN cd /code && git clone https://github.com/szcompressor/SZ3.git \
+    && cd SZ3 \
+    && cmake -B build -G Ninja . \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=/usr/local \
+        -DBUILD_TESTING=OFF \
+    && cmake --build build \
+    && cmake --install build
+
 #
 # get and build ZFP compressor
 #
-RUN mkdir /code && cd /code \
+RUN cd /code \
     && git clone https://github.com/LLNL/zfp.git \
     && cd zfp \
     && cmake -B build . -DCMAKE_BUILD_TYPE=Release -G Ninja \
@@ -30,20 +39,29 @@ RUN mkdir /code && cd /code \
     && sed -i "s/install_dir=.\/install-openmp-cpu/install_dir=\/usr\/local/g" build_mgard_openmp_cpu.sh \
     && cd .. \
     && ./build_scripts/build_mgard_openmp_cpu.sh 12
+
 #
-# get and build ADIOS2 (we'll do this separate to avoid
-# building MGARD all the time)
+# Clone, Build and Install ADIOS2
+# Enable support for SZ, SZ3, MGARD and ZFP
 #
 RUN cd /code \
     && git clone https://github.com/ornladios/ADIOS2.git \
     && cd ADIOS2 \
-    && cmake -B build . -G Ninja -DMGARD=ON \
-#    && -DMGARD_ENABLE_LEGACY_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES="80-virtual" \
-#    && export AMDGPU_TARGETS="gfx906;gfx90a;gfx1100" \
-#    && -DMGARD_ENABLE_HIP=ON \
-# install ADIOS2
-#
-    && export OMPI_CXX=/usr/bin/clang++ \
-    && export OMPI_CC=/usr/bin/clang \
+    && sed -i 's|SZ3::Config conf;|SZ3::Config conf; conf.openmp = true;|' source/adios2/operator/compress/CompressSZ3.cpp \
+    && grep -c 'conf.openmp = true' source/adios2/operator/compress/CompressSZ3.cpp \
+    && cmake -B build . -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DADIOS2_USE_MPI=ON \
+        -DADIOS2_USE_MGARD=ON \
+        -DADIOS2_USE_SZ=ON \
+        -DADIOS2_USE_SZ3=ON \
+        -DADIOS2_USE_ZFP=ON \
+        -DADIOS2_USE_Kokkos=OFF \
+        -DADIOS2_USE_CUDA=OFF \
+        -DADIOS2_USE_HIP=OFF \
+        -DADIOS2_USE_SST=OFF \
+        -DADIOS2_BUILD_EXAMPLES=OFF \
+        -DBUILD_TESTING=OFF \
     && cmake --build build \
-    && cmake --install build
+    && cmake --install build \
+    && ldconfig

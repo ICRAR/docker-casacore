@@ -5,6 +5,24 @@ MY_VOLUME=$(HOME)/scratch
 TARGET=ubuntu-base
 CONTAINER=casacore
 CMD=ipython
+VARIANT=
+ifeq ($(VARIANT),)
+  DOCKER_DIR=docker/
+  DOCKER_SUFFIX=
+  IMAGE_TAG=latest
+else
+  DOCKER_DIR=docker/$(VARIANT)/
+  DOCKER_SUFFIX=-$(VARIANT)
+  IMAGE_TAG=$(VARIANT)
+endif
+
+CUDA_ARCHS?=
+BUILD_ARGS=
+ifeq ($(VARIANT),cuda)
+  ifneq ($(CUDA_ARCHS),)
+    BUILD_ARGS = --build-arg CUDA_ARCHS="$(CUDA_ARCHS)"
+  endif
+endif
 
 .PHONY: help
 help:             ## Show the help.
@@ -15,18 +33,18 @@ help:             ## Show the help.
 	@fgrep "##" Makefile | fgrep -v fgrep | sed "s/##//g"
 
 .PHONY : build-all build-ubuntu-base build-adios2-mgard build-casacore build-wsclean
-##build-all:         Build the complete stack of images. This takes very long.
-build-all : build-ubuntu-base build-adios-mgard build-casacore build-wsclean
+##build-all:         Build the complete stack of images (use VARIANT=rocm or VARIANT=cuda for GPU stacks). This takes very long.
+build-all : build-ubuntu-base build-adios2-mgard build-casacore build-wsclean
 
 .PHONY : build
-build:            ## Build an image 
+build:            ## Build an image (TARGET=<name> VARIANT=<empty|rocm|cuda>)
 	@if ! command -v docker; then echo "Docker is not available; please confirm it is installed." && exit; fi
-	@docker build -f docker/build_$(TARGET).docker --tag icrar/$(TARGET) .
+		@docker build $(BUILD_ARGS) -f $(DOCKER_DIR)build_$(TARGET)$(DOCKER_SUFFIX).docker --tag icrar/$(TARGET):$(IMAGE_TAG) .
 
 build-ubuntu-base:## Build the ubuntu base image
 	$(MAKE) build TARGET="ubuntu-base"
 
-build-adios-mgard:## Build the adios2-mgard image
+build-adios2-mgard:## Build the adios2-mgard image
 	$(MAKE) build TARGET="adios2-mgard"
 
 build-casacore:   ## Build the casacore image
@@ -80,3 +98,10 @@ release:          ## Create a new tag for release.
 # __author__ = 'ICRAR'
 # __repo__ = https://github.com/ICRAR/daliuge
 # __sponsor__ = https://github.com/sponsors/ICRAR/
+
+.PHONY : build-all-rocm build-all-cuda
+build-all-rocm:   ## Build the complete ROCm stack
+	$(MAKE) build-all VARIANT=rocm
+
+build-all-cuda:   ## Build the complete CUDA stack
+	$(MAKE) build-all VARIANT=cuda

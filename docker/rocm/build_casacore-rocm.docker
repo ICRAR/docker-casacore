@@ -1,0 +1,62 @@
+FROM icrar/adios2-mgard:rocm
+
+#
+# Build custom cfitsio that avoids function name clashes with zfp
+# See https://github.com/HEASARC/cfitsio/pull/98
+#
+RUN mkdir -p /code && cd /code && git clone https://github.com/rtobar/cfitsio -b develop \
+    && cd cfitsio \
+    && cmake -B build . -G Ninja  \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig
+
+#
+# Build casacore
+#
+RUN wget -nv -O /WSRT_Measures.ztar https://www.astron.nl/iers/WSRT_Measures.ztar \
+    && mkdir -p /usr/local/share/casacore/data \
+    && cd /usr/local/share/casacore/data \
+    && tar xfz /WSRT_Measures.ztar \
+    && rm /WSRT_Measures.ztar \
+    && cd /
+
+RUN cd /code \
+    && python -m venv venv \
+    && . venv/bin/activate \
+    && pip install numpy psutil \
+    && rm -rf casacore \
+    && git clone --branch adios-cache https://github.com/ADACS-Australia/casacore.git
+    #&& git clone https://github.com/casacore/casacore.git
+
+RUN . /code/venv/bin/activate \
+    && cd /code/casacore \
+    && CC=amdclang CXX=amdclang++ cmake -B build -G Ninja . \
+    -DBUILD_TESTING=OFF \
+    -DUSE_OPENMP=ON \
+    -DUSE_HDF5=ON \
+    -DUSE_ADIOS2=ON \
+    -DUSE_MPI=OFF \
+    -DUSE_PCH=ON \
+    -DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH} \
+    -DDATA_DIR=/usr/local/share/casacore/data \
+    -DCMAKE_C_COMPILER=/usr/bin/amdclang \
+    -DCMAKE_CXX_COMPILER=/usr/bin/amdclang++ \
+    && cmake --build build \
+    && cmake --install build \
+    && ldconfig
+
+#
+# Build python-casacore from source
+#
+WORKDIR /code
+RUN . venv/bin/activate \
+    && pip install --no-binary python-casacore python-casacore \
+    && pip install ipython matplotlib \
+    && cp -r /usr/local/local/lib/python3.12/dist-packages /code/venv/lib/python3.12/
+
+COPY ./test ./test
+COPY ./demo ./demo
+WORKDIR /scratch
+COPY ./docker/rocm/entrypoint-rocm.sh /
+ENTRYPOINT ["/bin/bash","/entrypoint-rocm.sh"]

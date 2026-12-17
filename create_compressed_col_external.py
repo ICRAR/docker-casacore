@@ -63,7 +63,7 @@ def get_size(msdir):
 
 
 # various settings
-COMPRESSORS = ["mgard", "mgard_complex", "zfp", "sz", "None"]; #, "dysco"]; DYSCO can not be a standalone file column?
+COMPRESSORS = ["mgard", "mgard_complex", "zfp", "sz", "sz3", "None"]; #, "dysco"]; DYSCO can not be a standalone file column?
 COMPRESSOR = "sz";
 MODE = 'ABS';
 ACCURACY = "0.1";

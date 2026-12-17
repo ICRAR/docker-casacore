@@ -4,7 +4,7 @@ FROM icrar/adios2-mgard:latest
 # Build custom cfitsio that avoids function name clashes with zfp
 # See https://github.com/HEASARC/cfitsio/pull/98
 #
-RUN git clone https://github.com/rtobar/cfitsio -b stream_funcs_renamed \
+RUN mkdir -p /code && cd /code && git clone https://github.com/rtobar/cfitsio -b develop \
     && cd cfitsio \
     && cmake -B build . -G Ninja  \
     && cmake --build build \
@@ -18,17 +18,17 @@ RUN wget -nv -O /WSRT_Measures.ztar https://www.astron.nl/iers/WSRT_Measures.zta
     && mkdir -p /usr/local/share/casacore/data \
     && cd /usr/local/share/casacore/data \
     && tar xfz /WSRT_Measures.ztar \
-    && rm /WSRT_Measures.ztar \
-    && cd /
-RUN mkdir -p /code \
-    && cd /code \
+    && rm /WSRT_Measures.ztar
+
+RUN cd /code \
     && python -m venv venv \
     && . venv/bin/activate \
     && pip install numpy psutil \
     && rm -rf casacore \
-    && git clone https://github.com/casacore/casacore.git
-    #&& git clone https://github.com/rtobar/casacore.git -b adios2stman-rows-readwrite
-# COPY /patch/tAdios2StMan.cc /code/casacore/tables/DataMan/test/
+    && git clone -b adios-cache https://github.com/ADACS-Australia/casacore.git
+# Once the Pull Request is accepted into casacore, remove the above line, uncomment the one below.
+#    && git clone https://github.com/casacore/casacore.git
+
 RUN . /code/venv/bin/activate \
     && cd /code/casacore \
     && cmake -B build -G Ninja . \
@@ -40,8 +40,6 @@ RUN . /code/venv/bin/activate \
     -DUSE_PCH=ON \
     -DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH} \
     -DDATA_DIR=/usr/local/share/casacore/data \
-    -DCMAKE_C_COMPILER=/usr/bin/clang \
-    -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
     && cmake --build build \
     && cmake --install build \
     && ldconfig
@@ -52,13 +50,10 @@ WORKDIR /code
 RUN . venv/bin/activate \
     && pip install --no-binary python-casacore python-casacore \
     && pip install ipython matplotlib \
-    && scp -r /usr/local/local/lib/python3.12/dist-packages /code/venv/lib/python3.12/
+    && cp -r /usr/local/local/lib/python3.12/dist-packages /code/venv/lib/python3.12/
 #
 COPY ./test ./test
 COPY ./demo ./demo
 WORKDIR /scratch
 COPY ./docker/entrypoint.sh /
 ENTRYPOINT ["/bin/bash","/entrypoint.sh"]
-
-#Did not fix setonix pmi problem
-#RUN apt update && apt install -y libpmi0t64

@@ -73,7 +73,7 @@ def mk_plot(vis,n):
         print('Cant write plot')
 
 # various settings
-COMPRESSORS = ["mgard", "mgard_complex", "zfp", "sz", "None"];
+COMPRESSORS = ["mgard", "mgard_complex", "zfp", "sz", "sz3", "None"];
 COMPRESSOR = "sz";
 MODE = 'ABS';
 ACCURACY = "0.4";
